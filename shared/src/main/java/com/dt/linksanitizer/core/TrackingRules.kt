@@ -255,9 +255,8 @@ object TrackingRules {
         }
 
         val params = parseSimpleQuery(rawQuery)
-        val rawTarget = params[targetKey]
-            ?: if (hostMatches(host, "google.com") && path == "/url") params["url"] else null
-            ?: return null
+        val fallbackTarget = if (hostMatches(host, "google.com") && path == "/url") params["url"] else null
+        val rawTarget = params[targetKey] ?: fallbackTarget ?: return null
 
         val decoded = safeDecode(rawTarget)
         return if (decoded.startsWith("http://", ignoreCase = true) ||
