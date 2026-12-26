@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Headless transparent Activity for the Quick/Auto flow.
- * Handles ACTION_SEND (text/*) and ACTION_PROCESS_TEXT (selected text menu),
+ * Handles ACTION_SEND (all text MIME types) and ACTION_PROCESS_TEXT (selected text menu),
  * expands shortlinks / cleans tracking params automatically, and opens the share sheet.
  */
 class SanitizeActivity : AppCompatActivity() {

@@ -10,7 +10,7 @@ object ShareActions {
 
     /**
      * Extracts text/URL from supported incoming Intents:
-     * - ACTION_SEND (text/*): EXTRA_TEXT, EXTRA_HTML_TEXT, or clipData
+     * - ACTION_SEND (all text MIME types): EXTRA_TEXT, EXTRA_HTML_TEXT, or clipData
      * - ACTION_PROCESS_TEXT: EXTRA_PROCESS_TEXT (selected text menu)
      * - NFC NDEF_DISCOVERED / TECH_DISCOVERED / TAG_DISCOVERED
      */
