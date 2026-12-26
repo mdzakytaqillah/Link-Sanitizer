@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ls_bg">#0F141A</color>
+    <color name="ls_surface">#182028</color>
+    <color name="ls_surface_alt">#222C37</color>
+    <color name="ls_border">#32404E</color>
+    <color name="ls_text_primary">#E8EEF5</color>
+    <color name="ls_text_secondary">#9AA9B8</color>
+    <color name="ls_primary">#64B5F6</color>
+    <color name="ls_primary_soft">#163554</color>
+    <color name="ls_on_primary">#0B1F33</color>
+    <color name="ls_danger">#EF9A9A</color>
+    <color name="ls_danger_soft">#3B1C1C</color>
+    <color name="ls_warning">#FFCC80</color>
+    <color name="ls_warning_soft">#3A2910</color>
+    <color name="ls_chip_disabled_bg">#222A33</color>
+    <color name="ls_chip_disabled_text">#6E7C8A</color>
+</resources>

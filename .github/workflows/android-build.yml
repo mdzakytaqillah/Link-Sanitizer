@@ -1,0 +1,74 @@
+name: Build Debug APKs (XML & Compose)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Test & Build Debug APKs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests & build both debug APKs
+        run: ./gradlew :shared:testDebugUnitTest :app-xml:assembleDebug :app-compose:assembleDebug --stacktrace
+
+      - name: Compare APK sizes
+        run: |
+          XML_APK="app-xml/build/outputs/apk/debug/app-xml-debug.apk"
+          COMPOSE_APK="app-compose/build/outputs/apk/debug/app-compose-debug.apk"
+
+          XML_BYTES=$(stat -c%s "$XML_APK")
+          COMPOSE_BYTES=$(stat -c%s "$COMPOSE_APK")
+          DIFF_BYTES=$((COMPOSE_BYTES - XML_BYTES))
+
+          XML_MB=$(awk "BEGIN {printf \"%.2f\", $XML_BYTES / 1048576}")
+          COMPOSE_MB=$(awk "BEGIN {printf \"%.2f\", $COMPOSE_BYTES / 1048576}")
+          DIFF_MB=$(awk "BEGIN {printf \"%.2f\", $DIFF_BYTES / 1048576}")
+          RATIO=$(awk "BEGIN {printf \"%.2f\", $COMPOSE_BYTES / $XML_BYTES}")
+
+          {
+            echo "## Perbandingan Ukuran Debug APK"
+            echo ""
+            echo "| Varian UI | Ukuran (Bytes) | Ukuran (MB) |"
+            echo "| :--- | ---: | ---: |"
+            echo "| **XML (app-xml)** | ${XML_BYTES} | ${XML_MB} MB |"
+            echo "| **Compose (app-compose)** | ${COMPOSE_BYTES} | ${COMPOSE_MB} MB |"
+            echo ""
+            echo "- Selisih: **+${DIFF_MB} MB** (${DIFF_BYTES} bytes)"
+            echo "- Rasio: **${RATIO}x** ukuran XML"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload XML Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinkSanitizer-xml-debug
+          path: app-xml/build/outputs/apk/debug/app-xml-debug.apk
+          if-no-files-found: error
+
+      - name: Upload Compose Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LinkSanitizer-compose-debug
+          path: app-compose/build/outputs/apk/debug/app-compose-debug.apk
+          if-no-files-found: error

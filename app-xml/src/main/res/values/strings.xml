@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Link Sanitizer (XML)</string>
+    <string name="share_quick_label">LS Quick (XML)</string>
+    <string name="share_advance_label">LS Advance (XML)</string>
+</resources>
