@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.dt.linksanitizer.QrScanActivity
 import com.dt.linksanitizer.core.ParsedUrl
 import com.dt.linksanitizer.core.TrackingRules
 import com.dt.linksanitizer.core.UrlExpander
@@ -66,6 +69,7 @@ import com.dt.linksanitizer.core.UrlFormatMode
 import com.dt.linksanitizer.core.UrlTokenizer
 import com.dt.linksanitizer.core.YouTubeHandler
 import com.dt.linksanitizer.shared.R as SharedR
+import com.dt.linksanitizer.util.NfcHelper
 import com.dt.linksanitizer.util.QrCodeGenerator
 import com.dt.linksanitizer.util.ShareActions
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +80,7 @@ class AdvanceActivity : ComponentActivity() {
 
     private var incomingTextState = mutableStateOf<String?>(null)
     private var incomingCounter = mutableStateOf(0)
+    private var nfcActiveState = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,10 +89,25 @@ class AdvanceActivity : ComponentActivity() {
             LinkSanitizerTheme {
                 AdvanceScreen(
                     incomingText = incomingTextState.value,
-                    incomingVersion = incomingCounter.value
+                    incomingVersion = incomingCounter.value,
+                    nfcActive = nfcActiveState.value
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        nfcActiveState.value = NfcHelper.enableReaderMode(this) { tagText ->
+            Toast.makeText(this, "Tag NFC terbaca", Toast.LENGTH_SHORT).show()
+            incomingTextState.value = tagText
+            incomingCounter.value++
+        }
+    }
+
+    override fun onPause() {
+        NfcHelper.disableReaderMode(this)
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -96,12 +116,10 @@ class AdvanceActivity : ComponentActivity() {
     }
 
     private fun extractIncoming(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
-            val text = intent.getStringExtra(Intent.EXTRA_TEXT)
-            if (!text.isNullOrBlank()) {
-                incomingTextState.value = text
-                incomingCounter.value++
-            }
+        val text = ShareActions.extractIncomingText(this, intent)
+        if (!text.isNullOrBlank()) {
+            incomingTextState.value = text
+            incomingCounter.value++
         }
     }
 }
@@ -110,7 +128,8 @@ class AdvanceActivity : ComponentActivity() {
 @Composable
 private fun AdvanceScreen(
     incomingText: String?,
-    incomingVersion: Int
+    incomingVersion: Int,
+    nfcActive: Boolean
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -176,6 +195,17 @@ private fun AdvanceScreen(
                     "Gagal memperluas link (${result.errorMessage}). Menampilkan URL asli."
 
                 else -> "Tidak ada redirect lanjutan ditemukan."
+            }
+        }
+    }
+
+    val qrScanLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val scanned = result.data?.getStringExtra(QrScanActivity.EXTRA_QR_RESULT)
+            if (!scanned.isNullOrBlank()) {
+                loadFromRawText(scanned, forceExpand = false)
             }
         }
     }
@@ -342,17 +372,39 @@ private fun AdvanceScreen(
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
                             Icon(
                                 painter = painterResource(SharedR.drawable.ic_paste),
                                 contentDescription = null,
                                 modifier = Modifier.size(15.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Tempel", fontSize = 12.sp, maxLines = 1)
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Tempel", fontSize = 13.sp, maxLines = 1)
                         }
 
+                        OutlinedButton(
+                            onClick = {
+                                qrScanLauncher.launch(Intent(context, QrScanActivity::class.java))
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(SharedR.drawable.ic_qr),
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Scan QR", fontSize = 13.sp, maxLines = 1)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         OutlinedButton(
                             onClick = {
                                 val src = outputUrl ?: inputText
@@ -364,9 +416,9 @@ private fun AdvanceScreen(
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
-                            Text("Expand", fontSize = 12.sp, maxLines = 1)
+                            Text("Expand", fontSize = 13.sp, maxLines = 1)
                         }
 
                         Button(
@@ -379,10 +431,19 @@ private fun AdvanceScreen(
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
-                            Text("Muat", fontSize = 12.sp, maxLines = 1)
+                            Text("Muat", fontSize = 13.sp, maxLines = 1)
                         }
+                    }
+
+                    if (nfcActive) {
+                        Text(
+                            text = "NFC aktif — tempelkan tag NFC berisi URL untuk langsung dimuat.",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     if (isExpanding) {

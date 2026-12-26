@@ -4,8 +4,44 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.nfc.NfcAdapter
 
 object ShareActions {
+
+    /**
+     * Extracts text/URL from supported incoming Intents:
+     * - ACTION_SEND (text/*): EXTRA_TEXT, EXTRA_HTML_TEXT, or clipData
+     * - ACTION_PROCESS_TEXT: EXTRA_PROCESS_TEXT (selected text menu)
+     * - NFC NDEF_DISCOVERED / TECH_DISCOVERED / TAG_DISCOVERED
+     */
+    fun extractIncomingText(context: Context, intent: Intent?): String? {
+        if (intent == null) return null
+        return when (intent.action) {
+            Intent.ACTION_SEND -> {
+                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+                    ?: intent.getStringExtra(Intent.EXTRA_HTML_TEXT)?.takeIf { it.isNotBlank() }
+                    ?: intent.clipData?.let { clip ->
+                        if (clip.itemCount > 0) {
+                            clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+                        } else {
+                            null
+                        }
+                    }
+            }
+
+            Intent.ACTION_PROCESS_TEXT -> {
+                intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.takeIf { it.isNotBlank() }
+            }
+
+            NfcAdapter.ACTION_NDEF_DISCOVERED,
+            NfcAdapter.ACTION_TECH_DISCOVERED,
+            NfcAdapter.ACTION_TAG_DISCOVERED -> {
+                NfcHelper.extractUrlFromIntent(intent)
+            }
+
+            else -> null
+        }
+    }
 
     /**
      * Opens the system share sheet with the cleaned URL.

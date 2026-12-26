@@ -16,9 +16,11 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.dt.linksanitizer.QrScanActivity
 import com.dt.linksanitizer.core.ParsedUrl
 import com.dt.linksanitizer.core.TrackingRules
 import com.dt.linksanitizer.core.UrlExpander
@@ -26,6 +28,7 @@ import com.dt.linksanitizer.core.UrlFormatMode
 import com.dt.linksanitizer.core.UrlTokenizer
 import com.dt.linksanitizer.core.YouTubeHandler
 import com.dt.linksanitizer.shared.R as SharedR
+import com.dt.linksanitizer.util.NfcHelper
 import com.dt.linksanitizer.util.QrCodeGenerator
 import com.dt.linksanitizer.util.ShareActions
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +39,10 @@ class AdvanceActivity : AppCompatActivity() {
 
     private lateinit var etUrlInput: EditText
     private lateinit var btnPaste: Button
+    private lateinit var btnScanQr: Button
     private lateinit var btnExpand: Button
     private lateinit var btnParse: Button
+    private lateinit var tvNfcHint: TextView
     private lateinit var layoutStatus: LinearLayout
     private lateinit var progressExpand: ProgressBar
     private lateinit var tvStatus: TextView
@@ -67,12 +72,37 @@ class AdvanceActivity : AppCompatActivity() {
     private var parsedUrl: ParsedUrl? = null
     private var formatMode: UrlFormatMode = UrlFormatMode.LONG
 
+    private val qrScanLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val scanned = result.data?.getStringExtra(QrScanActivity.EXTRA_QR_RESULT)
+            if (!scanned.isNullOrBlank()) {
+                loadFromRawText(scanned, forceExpand = false)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_advance)
         bindViews()
         setupListeners()
         handleIncomingIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val nfcActive = NfcHelper.enableReaderMode(this) { tagText ->
+            Toast.makeText(this, "Tag NFC terbaca", Toast.LENGTH_SHORT).show()
+            loadFromRawText(tagText, forceExpand = false)
+        }
+        tvNfcHint.visibility = if (nfcActive) View.VISIBLE else View.GONE
+    }
+
+    override fun onPause() {
+        NfcHelper.disableReaderMode(this)
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -83,8 +113,10 @@ class AdvanceActivity : AppCompatActivity() {
     private fun bindViews() {
         etUrlInput = findViewById(R.id.etUrlInput)
         btnPaste = findViewById(R.id.btnPaste)
+        btnScanQr = findViewById(R.id.btnScanQr)
         btnExpand = findViewById(R.id.btnExpand)
         btnParse = findViewById(R.id.btnParse)
+        tvNfcHint = findViewById(R.id.tvNfcHint)
         layoutStatus = findViewById(R.id.layoutStatus)
         progressExpand = findViewById(R.id.progressExpand)
         tvStatus = findViewById(R.id.tvStatus)
@@ -120,6 +152,10 @@ class AdvanceActivity : AppCompatActivity() {
             } else {
                 loadFromRawText(clipText, forceExpand = false)
             }
+        }
+
+        btnScanQr.setOnClickListener {
+            qrScanLauncher.launch(Intent(this, QrScanActivity::class.java))
         }
 
         btnParse.setOnClickListener {
@@ -184,12 +220,10 @@ class AdvanceActivity : AppCompatActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
-            val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
-            if (!sharedText.isNullOrBlank()) {
-                loadFromRawText(sharedText, forceExpand = false)
-                return
-            }
+        val incoming = ShareActions.extractIncomingText(this, intent)
+        if (!incoming.isNullOrBlank()) {
+            loadFromRawText(incoming, forceExpand = false)
+            return
         }
         render()
     }

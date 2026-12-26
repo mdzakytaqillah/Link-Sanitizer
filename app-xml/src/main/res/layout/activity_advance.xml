@@ -94,6 +94,25 @@
                         android:textSize="13sp" />
 
                     <Button
+                        android:id="@+id/btnScanQr"
+                        style="?android:attr/borderlessButtonStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_btn_secondary"
+                        android:text="Scan QR"
+                        android:textAllCaps="false"
+                        android:textColor="@color/ls_text_primary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+
+                    <Button
                         android:id="@+id/btnExpand"
                         style="?android:attr/borderlessButtonStyle"
                         android:layout_width="0dp"
@@ -118,6 +137,16 @@
                         android:textColor="@color/ls_on_primary"
                         android:textSize="13sp" />
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvNfcHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="NFC aktif — tempelkan tag NFC berisi URL untuk langsung dimuat."
+                    android:textColor="@color/ls_text_secondary"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
 
                 <LinearLayout
                     android:id="@+id/layoutStatus"
